@@ -115,6 +115,8 @@
     <div id="abajo">
       <div id="fila">
         <button id="btnAterrizar" class="btn clic" disabled>LUCAS ATERRIZA AQUÍ</button>
+        <button id="btnTecho" class="btn oro clic oculto" disabled>¡ESTE ES EL TECHO!</button>
+        <button id="btnSinTecho" class="btn gris clic oculto">No lo encuentra</button>
         <button id="btnEsconder" class="btn rosa clic oculto" disabled>ESCONDER AQUÍ</button>
         <button id="btnDeshacer" class="btn gris clic oculto">Deshacer</button>
         <button id="btnListo" class="btn oro clic oculto">LISTO</button>
@@ -182,7 +184,7 @@ const ui = {
   inicio:$('inicio'), aviso:$('aviso'), hud:$('hud'), mensaje:$('mensaje'), piezasHud:$('piezasHud'),
   radar:$('radar'), zona:document.querySelector('#radar .zona'), dist:document.querySelector('#radar .dist'),
   onda:document.querySelector('#radar .onda'), flash:$('flash'),
-  aterrizar:$('btnAterrizar'), esconder:$('btnEsconder'), deshacer:$('btnDeshacer'), listo:$('btnListo'), coger:$('btnCoger'),
+  aterrizar:$('btnAterrizar'), techo:$('btnTecho'), sinTecho:$('btnSinTecho'), esconder:$('btnEsconder'), deshacer:$('btnDeshacer'), listo:$('btnListo'), coger:$('btnCoger'),
   pasar:$('cortinaPasar'), fin:$('cortinaFin'), textoFin:$('textoFin')
 };
 // estrellas de la portada
@@ -384,7 +386,7 @@ function pintarHud(){
   });
 }
 function botones(lista){
-  ['aterrizar','esconder','deshacer','listo','coger'].forEach(b=>mostrar(ui[b],lista.includes(b)));
+  ['aterrizar','techo','sinTecho','esconder','deshacer','listo','coger'].forEach(b=>mostrar(ui[b],lista.includes(b)));
 }
 
 /* ---------- Comprobar compatibilidad ---------- */
@@ -448,7 +450,7 @@ function alTerminar(){
   sesion=null;fuenteHit=null;speechSynthesis.cancel();
   document.body.classList.remove('en-ar');
   [ui.hud,ui.pasar,ui.fin].forEach(e=>mostrar(e,false));mostrar(ui.inicio,true);
-  limpiarPiezas();limpiarFinal();lucas.visible=false;reticula.visible=false;
+  limpiarPiezas();limpiarFinal();lucas.visible=false;reticula.visible=false;techoMedido=null;
 }
 function limpiarPiezas(){ escondidas.forEach(e=>scene.remove(e.obj)); escondidas=[]; volando=[]; }
 
@@ -476,9 +478,36 @@ ui.aterrizar.onclick=()=>{
 };
 function alAterrizar(){
   explotar(lucas.position.clone().add(new THREE.Vector3(0,.05,0)),0x38f6ff,30);
-  hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Que un mayor las esconda por la casa, y luego tú las buscas con el radar.');
-  empezarEsconder();
+  if(techoMedido===null){
+    hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Antes de nada, apunta con el móvil al techo, para que sepa por dónde saldré volando.');
+    empezarTecho();
+  }else{
+    hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Que un mayor las esconda por la casa, y luego tú las buscas con el radar.');
+    empezarEsconder();
+  }
 }
+
+/* ---------- Medir el techo ---------- */
+let techoMedido=null;          // altura (y) del techo en esta sesión
+const TECHO_POR_DEFECTO=2.5;   // metros sobre el suelo donde está Lucas, si no se encuentra
+function empezarTecho(){
+  fase='techo';botones(['techo','sinTecho']);
+  mensaje('Apunta al techo justo encima de Lucas y mueve un poco el móvil. Cuando salga el círculo en el techo, pulsa el botón.');
+}
+ui.techo.onclick=()=>{
+  if(!reticula.visible)return;
+  reticula.matrix.decompose(tmpP,tmpQ,tmpS);
+  techoMedido=tmpP.y;
+  sonidoPoner();explotar(tmpP.clone(),0xffd54a,20);
+  const m=(techoMedido-lucas.position.y).toFixed(1).replace('.',',');
+  mensaje(`¡Techo guardado! Está a ${m} metros del suelo.`);
+  setTimeout(empezarEsconder,1400);
+};
+ui.sinTecho.onclick=()=>{
+  techoMedido=lucas.position.y+TECHO_POR_DEFECTO;
+  mensaje('Vale, pondré el techo a dos metros y medio del suelo.');
+  setTimeout(empezarEsconder,1400);
+};
 
 /* ---------- Fase 2: esconder ---------- */
 function empezarEsconder(){
@@ -555,7 +584,7 @@ function victoria(){
   });
   hablar('¡Gracias! Has encontrado todas las piezas. ¡Agárrate, que despego!');
   aplicarCorte();
-  despegue={t:0,v:0,alt:0,roto:false,fuera:false,techo:Math.max(lucas.position.y+1.35,posCam.y+.9)};
+  despegue={t:0,v:0,alt:0,roto:false,fuera:false,techo:techoMedido!==null?techoMedido:lucas.position.y+TECHO_POR_DEFECTO};
 }
 $('btnOtra').onclick=()=>{ initAudio(); nuevaPartida(false); };
 
@@ -700,8 +729,11 @@ renderer.setAnimationLoop((t,frame)=>{
     const pose=frame.getViewerPose(refEspacio);
     if(pose){const p=pose.transform.position;posCam.set(p.x,p.y,p.z)}
     // retícula
-    if(fuenteHit&&(fase==='suelo'||fase==='esconder')){
-      const hits=frame.getHitTestResults(fuenteHit);
+    if(fuenteHit&&(fase==='suelo'||fase==='esconder'||fase==='techo')){
+      let hits=frame.getHitTestResults(fuenteHit);
+      if(fase==='techo'){   // solo sirven superficies por encima del móvil
+        hits=hits.filter(h=>{const y=h.getPose(refEspacio).transform.position.y;return y>posCam.y+.25&&y>lucas.position.y+1.2});
+      }
       if(hits.length){
         const hp=hits[0].getPose(refEspacio);
         reticula.visible=true;reticula.matrix.fromArray(hp.transform.matrix);
@@ -710,6 +742,7 @@ renderer.setAnimationLoop((t,frame)=>{
     }else reticula.visible=false;
     ui.aterrizar.disabled=!reticula.visible;
     ui.esconder.disabled=!reticula.visible;
+    ui.techo.disabled=!reticula.visible;
   }
   // Lucas mira a la cámara y respira
   if(lucas.visible){
