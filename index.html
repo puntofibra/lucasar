@@ -472,7 +472,8 @@ function nuevaPartida(conAterrizaje){
 ui.aterrizar.onclick=()=>{
   if(!reticula.visible)return;
   reticula.matrix.decompose(tmpP,tmpQ,tmpS);
-  lucas.position.copy(tmpP);lucas.visible=true;lucasCuerpo.position.y=1.6;
+  lucas.position.copy(tmpP);lucas.visible=true;
+  lucasCuerpo.rotation.set(0,Math.atan2(posCam.x-tmpP.x,posCam.z-tmpP.z),0);   // al aterrizar te mira una vezlucasCuerpo.position.y=1.6;
   fase='aterrizando';botones([]);mensaje('');
   animAterrizaje={t:0};sonidoAterrizaje();
 };
@@ -746,9 +747,11 @@ renderer.setAnimationLoop((t,frame)=>{
   }
   // Lucas mira a la cámara y respira
   if(lucas.visible){
-    lucas.updateMatrixWorld();
-    lucasCuerpo.getWorldPosition(tmpP);
-    lucasCuerpo.lookAt(posCam.x,tmpP.y,posCam.z);
+    if(!lucas3D){   // el cartel plano sí tiene que mirarte siempre; el Lucas 3D no, para poder rodearlo
+      lucas.updateMatrixWorld();
+      lucasCuerpo.getWorldPosition(tmpP);
+      lucasCuerpo.lookAt(posCam.x,tmpP.y,posCam.z);
+    }
     if(animAterrizaje){
       animAterrizaje.t+=dt/1.1;const k=Math.min(1,animAterrizaje.t);
       lucasCuerpo.position.y=FLOTA+1.6*(1-k)*(1-k);
