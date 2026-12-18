@@ -499,13 +499,8 @@ ui.aterrizar.onclick=()=>{
 };
 function alAterrizar(){
   explotar(lucas.position.clone().add(new THREE.Vector3(0,.05,0)),0x38f6ff,30);
-  if(techoMedido===null){
-    hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Antes de nada, apunta con el móvil al techo, para que sepa por dónde saldré volando.');
-    empezarTecho();
-  }else{
-    hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Que un mayor las esconda por la casa, y luego tú las buscas con el radar.');
-    empezarEsconder();
-  }
+  hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Que un mayor las esconda por la casa, y luego tú las buscas con el radar.');
+  empezarEsconder();
 }
 
 /* ---------- Medir el techo ---------- */
@@ -605,7 +600,7 @@ function victoria(){
   });
   hablar('¡Gracias! Has encontrado todas las piezas. ¡Agárrate, que despego!');
   aplicarCorte();
-  despegue={t:0,v:0,alt:0,roto:false,fuera:false,techo:techoMedido!==null?techoMedido:lucas.position.y+TECHO_POR_DEFECTO};
+  despegue={t:0,v:0,alt:0,roto:false,fuera:false,techo:posCam.y+2}   // el techo se pone 2 metros por encima del móvil;
 }
 $('btnOtra').onclick=()=>{ initAudio(); nuevaPartida(false); };
 
