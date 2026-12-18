@@ -390,7 +390,7 @@ let sesion=null, fuenteHit=null, refEspacio=null;
 let fase='suelo';          // suelo | aterrizando | esconder | pasar | buscar | fin
 let escondidas=[];         // {p, obj, pos, hallada}
 let ultimoPitido=0, inicioBusqueda=0, animAterrizaje=null, volando=[];
-const posCam=new THREE.Vector3();
+const posCam=new THREE.Vector3(), dirCam=new THREE.Vector3(0,0,-1), quatCam=new THREE.Quaternion();
 const tmpM=new THREE.Matrix4(), tmpP=new THREE.Vector3(), tmpQ=new THREE.Quaternion(), tmpS=new THREE.Vector3(), tmpN=new THREE.Vector3();
 
 function mostrar(el,si=true){el.classList.toggle('oculto',!si)}
@@ -701,8 +701,26 @@ function limpiarFinal(){
   humos.forEach(h=>scene.remove(h.s));humos.length=0;
   if(lucas3D)lucas3D.rotation.y=0;
 }
+// ¿Está el jugador cerca de Lucas y apuntándole con el móvil?
+const tmpV=new THREE.Vector3();
+function viendoALucas(){
+  tmpV.copy(lucas.position);tmpV.y+=.25;tmpV.sub(posCam);
+  const dist=tmpV.length();
+  const angulo=tmpV.normalize().angleTo(dirCam);
+  return {dist, ok: dist<3.5 && angulo<.6};
+}
 function animarDespegue(dt){
   const d=despegue;if(!d)return;
+  // antes de la cuenta atrás, Lucas espera a que vuelvas con él y le apuntes
+  if(!d.listo&&d.t>=2.4){
+    const v=viendoALucas();
+    if(v.ok){ d.listo=true; d.techo=posCam.y+2; mensaje(''); }   // el techo, 2 m por encima del móvil
+    else{
+      if(!d.avisado){ d.avisado=true; hablar('¡Ven a verme! Apúntame con el móvil, que voy a despegar.'); }
+      mensaje(v.dist>=3.5?`Vuelve con Lucas para ver el despegue (está a ${v.dist.toFixed(1).replace('.',',')} m).`:'¡Apunta a Lucas con el móvil para ver el despegue!');
+      return;
+    }
+  }
   const antes=d.t;d.t+=dt;
   if(antes<2.6&&d.t>=2.6){ hablar('Tres. Dos. Uno. ¡Despegue!'); sonidoMotor(); if(navigator.vibrate)navigator.vibrate([80,80,80,80,80,80,300]); }
   if(d.t>=2.6&&d.t<5.2){ // preparando motores: tiembla y echa humo
@@ -743,7 +761,7 @@ renderer.setAnimationLoop((t,frame)=>{
   const dt=Math.min(reloj.getDelta(),.05);
   if(frame&&sesion){
     const pose=frame.getViewerPose(refEspacio);
-    if(pose){const p=pose.transform.position;posCam.set(p.x,p.y,p.z)}
+    if(pose){const p=pose.transform.position,o=pose.transform.orientation;posCam.set(p.x,p.y,p.z);quatCam.set(o.x,o.y,o.z,o.w);dirCam.set(0,0,-1).applyQuaternion(quatCam);}
     // retícula
     if(fuenteHit&&(fase==='suelo'||fase==='esconder'||fase==='techo')){
       let hits=frame.getHitTestResults(fuenteHit);
