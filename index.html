@@ -747,10 +747,16 @@ renderer.setAnimationLoop((t,frame)=>{
   }
   // Lucas mira a la cámara y respira
   if(lucas.visible){
-    if(!lucas3D){   // el cartel plano sí tiene que mirarte siempre; el Lucas 3D no, para poder rodearlo
+    if(!lucas3D){   // el cartel plano tiene que mirarte siempre
       lucas.updateMatrixWorld();
       lucasCuerpo.getWorldPosition(tmpP);
       lucasCuerpo.lookAt(posCam.x,tmpP.y,posCam.z);
+    }else{          // el Lucas 3D se gira hacia ti despacio, para que te dé tiempo a verle de lado y de espaldas
+      const objetivo=Math.atan2(posCam.x-lucas.position.x,posCam.z-lucas.position.z);
+      let dif=objetivo-lucasCuerpo.rotation.y;
+      dif=Math.atan2(Math.sin(dif),Math.cos(dif));          // camino más corto
+      const VEL_GIRO=.35;                                    // radianes por segundo (media vuelta en unos 9 s)
+      if(Math.abs(dif)>.05) lucasCuerpo.rotation.y+=Math.sign(dif)*Math.min(Math.abs(dif),VEL_GIRO*dt);
     }
     if(animAterrizaje){
       animAterrizaje.t+=dt/1.1;const k=Math.min(1,animAterrizaje.t);
