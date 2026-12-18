@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>La nave perdida en tu casa — Lucas AR</title>
+<meta name="theme-color" content="#05060f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --neon:#38f6ff; --rosa:#ff4fd8; --oro:#ffd54a; --verde:#4dff9a;
+    --fondo:#05060f; --panel:rgba(8,12,30,.78);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{margin:0;height:100%;background:var(--fondo);color:#fff;font-family:Nunito,system-ui,sans-serif;overflow:hidden}
+  body.en-ar{background:transparent}
+  canvas{position:fixed;inset:0;display:block}
+  #overlay{position:fixed;inset:0;pointer-events:none;z-index:5}
+  #overlay .clic{pointer-events:auto}
+  .oculto{display:none!important}
+
+  /* ===== Portada ===== */
+  #inicio{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;
+    background:radial-gradient(ellipse at 50% 30%,#1a1150 0%,#070a1e 55%,#02030a 100%)}
+  #estrellas{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  #estrellas i{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;opacity:.7;animation:titila 3s infinite alternate}
+  @keyframes titila{to{opacity:.1}}
+  #inicio img.lucas{width:150px;filter:drop-shadow(0 0 22px rgba(56,246,255,.55));animation:flota 3s ease-in-out infinite;position:relative}
+  @keyframes flota{50%{transform:translateY(-12px)}}
+  h1{font-family:Orbitron,sans-serif;font-size:clamp(26px,7.5vw,44px);line-height:1.05;margin:0;position:relative;
+    background:linear-gradient(90deg,var(--neon),#9d7bff,var(--rosa));-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 14px rgba(157,123,255,.5))}
+  .sub{font-size:17px;max-width:420px;opacity:.9;position:relative}
+  .btn{font-family:Orbitron,sans-serif;font-weight:800;font-size:18px;letter-spacing:.5px;border:none;border-radius:18px;padding:16px 28px;color:#061018;cursor:pointer;
+    background:linear-gradient(135deg,var(--neon),#7fd4ff);box-shadow:0 0 24px rgba(56,246,255,.55),inset 0 -4px 0 rgba(0,0,0,.2);transition:transform .12s}
+  .btn:active{transform:scale(.95)}
+  .btn.rosa{background:linear-gradient(135deg,var(--rosa),#ff8be8);box-shadow:0 0 24px rgba(255,79,216,.55),inset 0 -4px 0 rgba(0,0,0,.2)}
+  .btn.oro{background:linear-gradient(135deg,var(--oro),#ffb03a);box-shadow:0 0 24px rgba(255,213,74,.55),inset 0 -4px 0 rgba(0,0,0,.2)}
+  .btn.gris{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;font-size:14px;padding:11px 18px}
+  .btn:disabled{opacity:.35;filter:grayscale(1)}
+  #aviso{max-width:420px;background:rgba(255,79,216,.15);border:1px solid var(--rosa);border-radius:16px;padding:14px;font-size:15px;position:relative}
+  .pasos{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:460px;position:relative}
+  .pasos div{background:rgba(255,255,255,.07);border:1px solid rgba(56,246,255,.3);border-radius:14px;padding:10px 8px;font-size:13px;flex:1;min-width:0}
+  .pasos b{display:block;font-family:Orbitron;color:var(--neon);font-size:18px}
+
+  /* ===== HUD AR ===== */
+  #hud{position:absolute;inset:0}
+  #arriba{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  #piezasHud{display:flex;gap:6px;background:var(--panel);border:1px solid rgba(56,246,255,.35);border-radius:16px;padding:7px 9px;backdrop-filter:blur(6px)}
+  .pz{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:19px;background:rgba(255,255,255,.06);opacity:.35;transition:all .3s}
+  .pz.puesta{opacity:1;background:rgba(56,246,255,.18)}
+  .pz.hallada{opacity:1;background:rgba(77,255,154,.25);box-shadow:0 0 12px rgba(77,255,154,.7)}
+  #mensaje{position:absolute;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));width:min(92vw,460px);text-align:center;
+    background:var(--panel);border:1px solid rgba(157,123,255,.45);border-radius:18px;padding:12px 16px;font-size:17px;font-weight:800;backdrop-filter:blur(6px);transition:opacity .3s}
+  #abajo{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
+  #fila{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+  /* Radar */
+  #radar{position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;pointer-events:none}
+  #radar .anillo{position:absolute;inset:0;border-radius:50%;border:4px solid var(--c,#38f6ff);box-shadow:0 0 30px var(--c,#38f6ff),inset 0 0 30px var(--c,#38f6ff);opacity:.85}
+  #radar .onda{position:absolute;inset:0;border-radius:50%;border:3px solid var(--c,#38f6ff);opacity:0}
+  #radar .onda.va{animation:onda .7s ease-out}
+  @keyframes onda{from{transform:scale(.6);opacity:.9}to{transform:scale(1.6);opacity:0}}
+  #radar .zona{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-family:Orbitron;font-weight:800;font-size:24px;color:var(--c,#38f6ff);text-shadow:0 0 14px var(--c,#38f6ff)}
+  #radar .dist{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font-weight:800;font-size:15px;opacity:.85}
+
+  /* Pantalla de pasar el móvil y final */
+  .cortina{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;
+    background:radial-gradient(ellipse at 50% 35%,rgba(40,20,110,.96),rgba(3,4,14,.97))}
+  .cortina h2{font-family:Orbitron;font-size:clamp(22px,6.5vw,34px);margin:0;color:var(--oro);text-shadow:0 0 18px rgba(255,213,74,.6)}
+  .cortina p{font-size:18px;max-width:400px;margin:0}
+  .cortina img{width:140px;filter:drop-shadow(0 0 20px rgba(255,213,74,.5))}
+  #flash{position:absolute;inset:0;background:radial-gradient(circle,rgba(77,255,154,.55),transparent 70%);opacity:0;pointer-events:none;transition:opacity .5s}
+  #flash.on{opacity:1;transition:none}
+</style>
+</head>
+<body>
+<div id="overlay">
+  <!-- Portada -->
+  <div id="inicio">
+    <div id="estrellas"></div>
+    <img class="lucas" src="img/lucas-quieto.webp" alt="Lucas">
+    <h1>LA NAVE PERDIDA<br>EN TU CASA</h1>
+    <div class="sub">Lucas ha perdido 5 piezas de su nave por tu casa. Uno las esconde, el otro las busca con el radar.</div>
+    <div class="pasos">
+      <div><b>1</b>Lucas aterriza en tu casa</div>
+      <div><b>2</b>Un mayor esconde las 5 piezas</div>
+      <div><b>3</b>Pasa el móvil y ¡a buscar con el radar!</div>
+    </div>
+    <div id="record" class="sub oculto" style="color:var(--oro);font-weight:800"></div>
+    <div id="aviso" class="oculto"></div>
+    <button id="btnEmpezar" class="btn clic">EMPEZAR</button>
+  </div>
+
+  <!-- HUD dentro de la realidad aumentada -->
+  <div id="hud" class="oculto">
+    <div id="arriba">
+      <div id="piezasHud"></div>
+      <button id="btnSalir" class="btn gris clic">Salir</button>
+    </div>
+    <div id="mensaje">Mueve el móvil despacio apuntando al suelo</div>
+    <div id="radar" class="oculto">
+      <div class="onda"></div><div class="anillo"></div>
+      <div class="zona">FRÍO</div><div class="dist"></div>
+    </div>
+    <div id="abajo">
+      <div id="fila">
+        <button id="btnAterrizar" class="btn clic" disabled>LUCAS ATERRIZA AQUÍ</button>
+        <button id="btnEsconder" class="btn rosa clic oculto" disabled>ESCONDER AQUÍ</button>
+        <button id="btnDeshacer" class="btn gris clic oculto">Deshacer</button>
+        <button id="btnListo" class="btn oro clic oculto">LISTO</button>
+        <button id="btnCoger" class="btn oro clic oculto">¡COGER PIEZA!</button>
+      </div>
+    </div>
+    <div id="flash"></div>
+  </div>
+
+  <!-- Pasar el móvil -->
+  <div id="cortinaPasar" class="cortina oculto">
+    <img src="img/lucas-quieto.webp" alt="">
+    <h2>¡PIEZAS ESCONDIDAS!</h2>
+    <p>Ahora pásale el móvil a quien vaya a buscar. Sin mirar, ¿eh?</p>
+    <button id="btnBuscar" class="btn oro clic">¡A BUSCAR!</button>
+  </div>
+
+  <!-- Final -->
+  <div id="cortinaFin" class="cortina oculto">
+    <img src="img/lucas-celebrando.webp" alt="">
+    <h2>¡NAVE ARREGLADA!</h2>
+    <p id="textoFin">Has encontrado las 5 piezas.</p>
+    <button id="btnOtra" class="btn clic">JUGAR OTRA VEZ</button>
+    <button id="btnFin" class="btn gris clic">Salir</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- Conexión con el Sheet (Apps Script) ---------- */
+const API = 'PEGAR_URL_APPS_SCRIPT';
+async function llamarApi(params){
+  if(!API.startsWith('https'))return null;
+  try{ const r=await fetch(API+'?'+new URLSearchParams(params)); return await r.json(); }catch(e){ return null; }
+}
+async function cargarRecord(){
+  const r=await llamarApi({accion:'record'});
+  if(r&&r.record){ $('record').textContent='🏆 Récord: '+formatoTiempo(r.record)+' · '+r.partidas+' partidas jugadas'; mostrar($('record'),true); }
+}
+function formatoTiempo(seg){const m=Math.floor(seg/60),s=seg%60;return (m?m+' min ':'')+s+' s'}
+
+/* ---------- Datos ---------- */
+const PIEZAS = [
+  { id:'motor',   nombre:'el motor',   emoji:'🔥', color:0xff8a2a },
+  { id:'antena',  nombre:'la antena',  emoji:'📡', color:0x38f6ff },
+  { id:'ala',     nombre:'el ala',     emoji:'🪽', color:0xb07bff },
+  { id:'cristal', nombre:'el cristal', emoji:'💎', color:0x7ff3ff },
+  { id:'bateria', nombre:'la batería', emoji:'🔋', color:0x4dff9a },
+];
+const REVELAR = 1.3;   // metros: a esta distancia la pieza se ve
+const COGER_SOLA = 0.35;
+
+/* ---------- Elementos ---------- */
+const $ = id => document.getElementById(id);
+const ui = {
+  inicio:$('inicio'), aviso:$('aviso'), hud:$('hud'), mensaje:$('mensaje'), piezasHud:$('piezasHud'),
+  radar:$('radar'), zona:document.querySelector('#radar .zona'), dist:document.querySelector('#radar .dist'),
+  onda:document.querySelector('#radar .onda'), flash:$('flash'),
+  aterrizar:$('btnAterrizar'), esconder:$('btnEsconder'), deshacer:$('btnDeshacer'), listo:$('btnListo'), coger:$('btnCoger'),
+  pasar:$('cortinaPasar'), fin:$('cortinaFin'), textoFin:$('textoFin')
+};
+// estrellas de la portada
+for(let i=0;i<70;i++){const s=document.createElement('i');s.style.left=Math.random()*100+'%';s.style.top=Math.random()*100+'%';s.style.animationDelay=(Math.random()*3)+'s';$('estrellas').appendChild(s)}
+
+/* ---------- Three.js ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.6));
+const sol = new THREE.DirectionalLight(0xffffff, 1.4); sol.position.set(1,3,2); scene.add(sol);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+// textura de brillo (para halos y chispas)
+function texBrillo(){
+  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const r=g.createRadialGradient(64,64,0,64,64,64);
+  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=r;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);return t;
+}
+const BRILLO = texBrillo();
+function halo(color, tam){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:BRILLO,color,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.9}));
+  s.scale.setScalar(tam);return s;
+}
+
+// Retícula (dónde apunta el móvil)
+const reticula = new THREE.Group(); reticula.matrixAutoUpdate=false; reticula.visible=false; scene.add(reticula);
+{
+  const aro=new THREE.Mesh(new THREE.RingGeometry(0.07,0.09,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x38f6ff,transparent:true,opacity:.95}));
+  const punto=new THREE.Mesh(new THREE.CircleGeometry(0.015,20).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff4fd8}));
+  const aro2=new THREE.Mesh(new THREE.RingGeometry(0.11,0.12,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff4fd8,transparent:true,opacity:.6}));
+  reticula.add(aro,punto,aro2); reticula.userData.aro2=aro2;
+}
+
+// Modelos de las piezas (hechos con código, versión sencilla)
+function mat(color,extra={}){return new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.55,metalness:.6,roughness:.3,...extra})}
+function crearPieza(p){
+  const g=new THREE.Group();const m=mat(p.color);const gris=new THREE.MeshStandardMaterial({color:0xcfd6e6,metalness:.9,roughness:.25});
+  if(p.id==='motor'){
+    const cuerpo=new THREE.Mesh(new THREE.CylinderGeometry(.05,.065,.12,24),gris);
+    const tobera=new THREE.Mesh(new THREE.ConeGeometry(.055,.06,24,1,true),m);tobera.position.y=-.085;tobera.rotation.x=Math.PI;
+    for(let i=0;i<3;i++){const a=new THREE.Mesh(new THREE.TorusGeometry(.062,.007,8,32),m);a.rotation.x=Math.PI/2;a.position.y=-.04+i*.04;g.add(a)}
+    g.add(cuerpo,tobera);
+  }else if(p.id==='antena'){
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.03,20),gris);base.position.y=-.07;
+    const palo=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.15,10),gris);
+    const bola=new THREE.Mesh(new THREE.SphereGeometry(.025,20,16),m);bola.position.y=.085;
+    const plato=new THREE.Mesh(new THREE.SphereGeometry(.045,24,12,0,Math.PI*2,0,Math.PI/2.6),m);plato.position.y=.02;plato.rotation.x=Math.PI;
+    g.add(base,palo,bola,plato);
+  }else if(p.id==='ala'){
+    const f=new THREE.Shape();f.moveTo(0,0);f.lineTo(.17,.03);f.lineTo(.17,.07);f.lineTo(.02,.1);f.lineTo(0,.1);f.lineTo(0,0);
+    const ala=new THREE.Mesh(new THREE.ExtrudeGeometry(f,{depth:.015,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:2}),m);
+    ala.position.set(-.085,-.05,-.008);
+    const linea=new THREE.Mesh(new THREE.BoxGeometry(.15,.008,.03),gris);linea.position.y=0;
+    g.add(ala,linea);
+  }else if(p.id==='cristal'){
+    const c=new THREE.Mesh(new THREE.OctahedronGeometry(.07,0),new THREE.MeshPhysicalMaterial({color:p.color,emissive:p.color,emissiveIntensity:.5,metalness:0,roughness:.05,transmission:.4,transparent:true,opacity:.9}));
+    c.scale.y=1.5;g.add(c);
+  }else{
+    const caja=new THREE.Mesh(new THREE.BoxGeometry(.07,.12,.07),gris);
+    const banda=new THREE.Mesh(new THREE.BoxGeometry(.074,.07,.074),m);banda.position.y=-.015;
+    const polo=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.02,14),m);polo.position.y=.07;
+    g.add(caja,banda,polo);
+  }
+  const h=halo(p.color,.38);g.add(h);
+  g.userData.halo=h;
+  return g;
+}
+
+// Lucas (cartel que siempre te mira)
+const cargador=new THREE.TextureLoader();
+function cartel(url,alto,aspecto){
+  const t=cargador.load(url);t.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(alto*aspecto,alto),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.05,side:THREE.DoubleSide}));
+  m.position.y=alto/2;return m;
+}
+const lucas=new THREE.Group();lucas.visible=false;scene.add(lucas);
+const lucasQuieto=cartel('img/lucas-quieto.webp',.42,369/480);
+const lucasFeliz=cartel('img/lucas-celebrando.webp',.42,497/480);lucasFeliz.visible=false;
+const lucasCuerpo=new THREE.Group();lucasCuerpo.add(lucasQuieto,lucasFeliz);lucas.add(lucasCuerpo);
+const sombra=new THREE.Mesh(new THREE.CircleGeometry(.13,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false}));
+sombra.position.y=.002;lucas.add(sombra);
+const aroAterrizaje=new THREE.Mesh(new THREE.RingGeometry(.1,.14,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x38f6ff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));
+aroAterrizaje.position.y=.004;lucas.add(aroAterrizaje);
+
+// Chispas
+const chispas=[];
+function explotar(pos,color,n=40){
+  for(let i=0;i<n;i++){
+    const s=halo(color,.05+Math.random()*.05);s.position.copy(pos);
+    const v=new THREE.Vector3(Math.random()-.5,Math.random()*.9+.2,Math.random()-.5).multiplyScalar(1.6);
+    scene.add(s);chispas.push({s,v,vida:1});
+  }
+}
+
+/* ---------- Sonido ---------- */
+let audio=null;
+function initAudio(){ if(!audio){ audio=new (window.AudioContext||window.webkitAudioContext)(); } audio.resume(); }
+function tono(freq,dur=.09,tipo='sine',vol=.25,cuando=0){
+  if(!audio)return;const t=audio.currentTime+cuando;
+  const o=audio.createOscillator(),g=audio.createGain();o.type=tipo;o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+dur+.02);
+}
+const sonidoPoner=()=>{tono(520,.12,'triangle');tono(780,.15,'triangle',.22,.08)};
+const sonidoCoger=()=>{[523,659,784,1047].forEach((f,i)=>tono(f,.22,'triangle',.25,i*.08))};
+const sonidoVictoria=()=>{[523,659,784,1047,784,1047,1319].forEach((f,i)=>tono(f,.3,'square',.12,i*.13))};
+const sonidoAterrizaje=()=>{ if(!audio)return;const t=audio.currentTime;const o=audio.createOscillator(),g=audio.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(900,t);o.frequency.exponentialRampToValueAtTime(90,t+.8);
+  g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+.9);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.95)};
+
+// Voz de Lucas
+let vozES=null;
+function buscarVoz(){const v=speechSynthesis.getVoices();vozES=v.find(x=>/es[-_]ES/i.test(x.lang))||v.find(x=>/^es/i.test(x.lang))||null}
+if('speechSynthesis' in window){buscarVoz();speechSynthesis.onvoiceschanged=buscarVoz}
+function hablar(texto){
+  if(!('speechSynthesis' in window))return;speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(texto);u.lang='es-ES';if(vozES)u.voice=vozES;u.pitch=1.35;u.rate=1.02;speechSynthesis.speak(u);
+}
+
+/* ---------- Estado del juego ---------- */
+let sesion=null, fuenteHit=null, refEspacio=null;
+let fase='suelo';          // suelo | aterrizando | esconder | pasar | buscar | fin
+let escondidas=[];         // {p, obj, pos, hallada}
+let ultimoPitido=0, inicioBusqueda=0, animAterrizaje=null, volando=[];
+const posCam=new THREE.Vector3();
+const tmpM=new THREE.Matrix4(), tmpP=new THREE.Vector3(), tmpQ=new THREE.Quaternion(), tmpS=new THREE.Vector3(), tmpN=new THREE.Vector3();
+
+function mostrar(el,si=true){el.classList.toggle('oculto',!si)}
+function mensaje(t){ui.mensaje.textContent=t;mostrar(ui.mensaje,!!t)}
+function pintarHud(){
+  ui.piezasHud.innerHTML='';
+  PIEZAS.forEach((p,i)=>{
+    const d=document.createElement('div');d.className='pz';d.textContent=p.emoji;
+    const e=escondidas[i];
+    if(fase==='esconder'||fase==='pasar'){ if(e)d.classList.add('puesta'); }
+    else if(e&&e.hallada) d.classList.add('hallada');
+    ui.piezasHud.appendChild(d);
+  });
+}
+function botones(lista){
+  ['aterrizar','esconder','deshacer','listo','coger'].forEach(b=>mostrar(ui[b],lista.includes(b)));
+}
+
+/* ---------- Comprobar compatibilidad ---------- */
+async function comprobar(){
+  let ok=false;
+  try{ ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
+  if(!ok){
+    ui.aviso.innerHTML='Este móvil o navegador no tiene realidad aumentada.<br><b>Ábrelo en Chrome en un móvil Android</b> (por ejemplo tu Fold) con los servicios de Google Play para AR instalados.';
+    mostrar(ui.aviso,true);$('btnEmpezar').disabled=true;
+  }
+}
+comprobar();
+cargarRecord();
+
+/* ---------- Empezar / salir ---------- */
+$('btnEmpezar').onclick=async()=>{
+  initAudio();
+  try{
+    sesion=await navigator.xr.requestSession('immersive-ar',{
+      requiredFeatures:['hit-test'],
+      optionalFeatures:['dom-overlay','light-estimation'],
+      domOverlay:{root:$('overlay')}
+    });
+  }catch(e){ ui.aviso.textContent='No se pudo abrir la cámara en realidad aumentada: '+e.message; mostrar(ui.aviso,true); return; }
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(sesion);
+  refEspacio=renderer.xr.getReferenceSpace();
+  const vista=await sesion.requestReferenceSpace('viewer');
+  fuenteHit=await sesion.requestHitTestSource({space:vista});
+  sesion.addEventListener('end',alTerminar);
+  document.body.classList.add('en-ar');
+  mostrar(ui.inicio,false);mostrar(ui.hud,true);
+  nuevaPartida(true);
+};
+// que los toques en botones no cuenten como toques en la escena
+$('overlay').addEventListener('beforexrselect',e=>e.preventDefault());
+$('btnSalir').onclick=()=>sesion&&sesion.end();
+$('btnFin').onclick=()=>sesion&&sesion.end();
+
+function alTerminar(){
+  sesion=null;fuenteHit=null;speechSynthesis.cancel();
+  document.body.classList.remove('en-ar');
+  [ui.hud,ui.pasar,ui.fin].forEach(e=>mostrar(e,false));mostrar(ui.inicio,true);
+  limpiarPiezas();lucas.visible=false;reticula.visible=false;
+}
+function limpiarPiezas(){ escondidas.forEach(e=>scene.remove(e.obj)); escondidas=[]; volando=[]; }
+
+function nuevaPartida(conAterrizaje){
+  limpiarPiezas();mostrar(ui.radar,false);mostrar(ui.fin,false);mostrar(ui.pasar,false);
+  lucasQuieto.visible=true;lucasFeliz.visible=false;
+  if(conAterrizaje||!lucas.visible){
+    fase='suelo';lucas.visible=false;botones(['aterrizar']);
+    mensaje('Mueve el móvil despacio apuntando al suelo. Cuando salga el círculo, pulsa el botón.');
+  }else{
+    empezarEsconder();
+  }
+  pintarHud();
+}
+
+/* ---------- Fase 1: Lucas aterriza ---------- */
+ui.aterrizar.onclick=()=>{
+  if(!reticula.visible)return;
+  reticula.matrix.decompose(tmpP,tmpQ,tmpS);
+  lucas.position.copy(tmpP);lucas.visible=true;lucasCuerpo.position.y=1.6;
+  fase='aterrizando';botones([]);mensaje('');
+  animAterrizaje={t:0};sonidoAterrizaje();
+};
+function alAterrizar(){
+  explotar(lucas.position.clone().add(new THREE.Vector3(0,.05,0)),0x38f6ff,30);
+  hablar('Hola. Soy Lucas. Mi nave ha perdido cinco piezas. Que un mayor las esconda por la casa, y luego tú las buscas con el radar.');
+  empezarEsconder();
+}
+
+/* ---------- Fase 2: esconder ---------- */
+function empezarEsconder(){
+  fase='esconder';botones(['esconder','deshacer','listo']);
+  ui.listo.disabled=true;ui.deshacer.disabled=true;
+  siguienteMensajeEsconder();pintarHud();
+}
+function siguienteMensajeEsconder(){
+  const n=escondidas.length;
+  if(n<PIEZAS.length) mensaje(`Esconde ${PIEZAS[n].emoji} ${PIEZAS[n].nombre} (${n+1} de ${PIEZAS.length}). Apunta a un sitio y pulsa ESCONDER AQUÍ.`);
+  else mensaje('¡Todas escondidas! Pulsa LISTO.');
+  mostrar(ui.esconder,n<PIEZAS.length);
+  ui.listo.disabled=n<PIEZAS.length;ui.deshacer.disabled=n===0;
+}
+ui.esconder.onclick=()=>{
+  if(!reticula.visible||escondidas.length>=PIEZAS.length)return;
+  reticula.matrix.decompose(tmpP,tmpQ,tmpS);
+  tmpN.set(0,1,0).applyQuaternion(tmpQ);              // normal de la superficie
+  const p=PIEZAS[escondidas.length];
+  const obj=crearPieza(p);
+  const pos=tmpP.clone().addScaledVector(tmpN,.09);
+  obj.position.copy(pos);scene.add(obj);
+  escondidas.push({p,obj,pos,hallada:false,fase:Math.random()*6});
+  sonidoPoner();explotar(pos,p.color,14);
+  if(navigator.vibrate)navigator.vibrate(30);
+  siguienteMensajeEsconder();pintarHud();
+};
+ui.deshacer.onclick=()=>{ const e=escondidas.pop(); if(e)scene.remove(e.obj); siguienteMensajeEsconder();pintarHud(); };
+ui.listo.onclick=()=>{
+  escondidas.forEach(e=>e.obj.visible=false);
+  fase='pasar';botones([]);mensaje('');mostrar(ui.pasar,true);pintarHud();
+  hablar('Ya están escondidas. Pásale el móvil a quien vaya a buscar.');
+};
+
+/* ---------- Fase 3: buscar ---------- */
+$('btnBuscar').onclick=()=>{
+  initAudio();
+  mostrar(ui.pasar,false);fase='buscar';botones([]);mostrar(ui.radar,true);
+  mensaje('Camina por la casa. Cuanto más cerca, más rápido pita el radar.');
+  inicioBusqueda=performance.now();pintarHud();
+  hablar('¡Vamos! Busca las piezas de mi nave. El radar pita más rápido cuando estás cerca.');
+};
+function piezaCercana(){
+  let mejor=null,dm=Infinity;
+  for(const e of escondidas){ if(e.hallada)continue; const d=posCam.distanceTo(e.pos); if(d<dm){dm=d;mejor=e} }
+  return mejor?{e:mejor,d:dm}:null;
+}
+ui.coger.onclick=()=>{ const c=piezaCercana(); if(c&&c.d<REVELAR)coger(c.e); };
+function coger(e){
+  if(e.hallada)return;e.hallada=true;e.obj.visible=true;
+  sonidoCoger();explotar(e.pos,e.p.color,45);
+  ui.flash.classList.add('on');setTimeout(()=>ui.flash.classList.remove('on'),60);
+  if(navigator.vibrate)navigator.vibrate([60,40,120]);
+  volando.push({e,t:0,desde:e.pos.clone()});
+  const quedan=escondidas.filter(x=>!x.hallada).length;
+  pintarHud();
+  if(quedan>0){
+    mensaje(`¡Has encontrado ${e.p.nombre}! Quedan ${quedan}.`);
+    hablar(`¡Muy bien! Has encontrado ${e.p.nombre}. Quedan ${quedan}.`);
+  }else{
+    setTimeout(victoria,1300);
+  }
+}
+function victoria(){
+  fase='fin';mostrar(ui.radar,false);botones([]);mensaje('');
+  lucasQuieto.visible=false;lucasFeliz.visible=true;
+  explotar(lucas.position.clone().add(new THREE.Vector3(0,.3,0)),0xffd54a,80);
+  sonidoVictoria();
+  const seg=Math.round((performance.now()-inicioBusqueda)/1000);
+  ui.textoFin.textContent=`Has encontrado las 5 piezas en ${formatoTiempo(seg)}. ¡Lucas ya puede arreglar su nave!`;
+  llamarApi({accion:'guardar',segundos:seg}).then(r=>{
+    if(r&&r.nuevoRecord) ui.textoFin.textContent+=' ¡NUEVO RÉCORD!';
+    cargarRecord();
+  });
+  hablar('¡Gracias! Has encontrado todas las piezas. Ya puedo arreglar mi nave.');
+  setTimeout(()=>{ if(fase==='fin')mostrar(ui.fin,true); },2500);
+}
+$('btnOtra').onclick=()=>{ initAudio(); nuevaPartida(false); };
+
+/* ---------- Radar ---------- */
+function actualizarRadar(ahora){
+  const c=piezaCercana();if(!c)return;
+  const d=c.d;
+  let zona,color;
+  if(d>3){zona='FRÍO';color='#38a8ff'}
+  else if(d>1.8){zona='TEMPLADO';color='#4dff9a'}
+  else if(d>0.9){zona='CALIENTE';color='#ffb03a'}
+  else{zona='¡QUEMA!';color='#ff3b5c'}
+  ui.radar.style.setProperty('--c',color);ui.zona.textContent=zona;
+  ui.dist.textContent=d<REVELAR?'¡La tienes delante!':'';
+  const norma=Math.min(1,Math.max(0,(d-.3)/4.7));           // 0 cerca, 1 lejos
+  const intervalo=110+norma*1300;
+  if(ahora-ultimoPitido>intervalo){
+    ultimoPitido=ahora;tono(1250-norma*750,.08,'sine',.3);
+    ui.onda.classList.remove('va');void ui.onda.offsetWidth;ui.onda.classList.add('va');
+  }
+  // mostrar la pieza cuando está cerca
+  for(const e of escondidas){ if(!e.hallada) e.obj.visible = posCam.distanceTo(e.pos)<REVELAR; }
+  mostrar(ui.coger,d<REVELAR);
+  if(d<COGER_SOLA)coger(c.e);
+}
+
+/* ---------- Bucle ---------- */
+const reloj=new THREE.Clock();
+renderer.setAnimationLoop((t,frame)=>{
+  const dt=Math.min(reloj.getDelta(),.05);
+  if(frame&&sesion){
+    const pose=frame.getViewerPose(refEspacio);
+    if(pose){const p=pose.transform.position;posCam.set(p.x,p.y,p.z)}
+    // retícula
+    if(fuenteHit&&(fase==='suelo'||fase==='esconder')){
+      const hits=frame.getHitTestResults(fuenteHit);
+      if(hits.length){
+        const hp=hits[0].getPose(refEspacio);
+        reticula.visible=true;reticula.matrix.fromArray(hp.transform.matrix);
+        reticula.userData.aro2.scale.setScalar(1+.15*Math.sin(t/200));
+      }else reticula.visible=false;
+    }else reticula.visible=false;
+    ui.aterrizar.disabled=!reticula.visible;
+    ui.esconder.disabled=!reticula.visible;
+  }
+  // Lucas mira a la cámara y respira
+  if(lucas.visible){
+    lucas.updateMatrixWorld();
+    lucasCuerpo.getWorldPosition(tmpP);
+    lucasCuerpo.lookAt(posCam.x,tmpP.y,posCam.z);
+    if(animAterrizaje){
+      animAterrizaje.t+=dt/1.1;const k=Math.min(1,animAterrizaje.t);
+      lucasCuerpo.position.y=1.6*(1-k)*(1-k);
+      aroAterrizaje.material.opacity=k*.9;aroAterrizaje.scale.setScalar(.5+k*.8);
+      if(k>=1){animAterrizaje=null;alAterrizar()}
+    }else{
+      aroAterrizaje.material.opacity=Math.max(0,aroAterrizaje.material.opacity-dt*.8);
+      const salto=fase==='fin'?Math.abs(Math.sin(t/180))*.12:Math.sin(t/500)*.012;
+      lucasCuerpo.position.y=salto;
+    }
+  }
+  // piezas girando
+  for(const e of escondidas){
+    if(!e.obj.visible)continue;
+    e.obj.rotation.y+=dt*1.3;
+    if(!volando.find(v=>v.e===e)) e.obj.position.y=e.pos.y+Math.sin(t/400+e.fase)*.015;
+    e.obj.userData.halo.material.opacity=.6+.3*Math.sin(t/250+e.fase);
+  }
+  // piezas que vuelan hacia Lucas
+  for(let i=volando.length-1;i>=0;i--){
+    const v=volando[i];v.t+=dt/1.1;const k=Math.min(1,v.t);
+    const destino=lucas.position.clone().add(new THREE.Vector3(0,.35,0));
+    v.e.obj.position.lerpVectors(v.desde,destino,k*k);v.e.obj.position.y+=Math.sin(k*Math.PI)*.35;
+    v.e.obj.scale.setScalar(1-k*.85);
+    if(k>=1){v.e.obj.visible=false;explotar(destino,v.e.p.color,20);volando.splice(i,1)}
+  }
+  // chispas
+  for(let i=chispas.length-1;i>=0;i--){
+    const c=chispas[i];c.vida-=dt*1.4;c.v.y-=dt*1.8;c.s.position.addScaledVector(c.v,dt);
+    c.s.material.opacity=Math.max(0,c.vida);
+    if(c.vida<=0){scene.remove(c.s);c.s.material.dispose();chispas.splice(i,1)}
+  }
+  if(fase==='buscar')actualizarRadar(performance.now());
+  renderer.render(scene,camera);
+});
+</script>
+</body>
+</html>
