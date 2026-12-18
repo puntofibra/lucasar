@@ -23,11 +23,12 @@
   .oculto{display:none!important}
 
   /* ===== Portada ===== */
-  #inicio{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;
+  #inicio{position:absolute;inset:0;pointer-events:auto;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:18px;padding:24px;text-align:center;
     background:radial-gradient(ellipse at 50% 30%,#1a1150 0%,#070a1e 55%,#02030a 100%)}
   #estrellas{position:absolute;inset:0;overflow:hidden;pointer-events:none}
   #estrellas i{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;opacity:.7;animation:titila 3s infinite alternate}
   @keyframes titila{to{opacity:.1}}
+  @media (max-height:700px){#inicio img.lucas{width:100px!important}}
   #inicio img.lucas{width:150px;filter:drop-shadow(0 0 22px rgba(56,246,255,.55));animation:flota 3s ease-in-out infinite;position:relative}
   @keyframes flota{50%{transform:translateY(-12px)}}
   h1{font-family:Orbitron,sans-serif;font-size:clamp(26px,7.5vw,44px);line-height:1.05;margin:0;position:relative;
@@ -93,6 +94,11 @@
     <div id="record" class="sub oculto" style="color:var(--oro);font-weight:800"></div>
     <div id="aviso" class="oculto"></div>
     <button id="btnEmpezar" class="btn clic">EMPEZAR</button>
+    <div style="display:flex;gap:10px;position:relative">
+      <button id="btnInstalar" class="btn gris clic oculto">📲 Instalar app</button>
+      <button id="btnCompartir" class="btn gris clic">🔗 Compartir</button>
+    </div>
+    <div id="ayudaInstalar" class="sub oculto" style="font-size:14px"></div>
   </div>
 
   <!-- HUD dentro de la realidad aumentada -->
@@ -382,6 +388,26 @@ async function comprobar(){
 }
 comprobar();
 cargarRecord();
+
+/* ---------- Instalar como app y compartir ---------- */
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+let avisoInstalar=null;
+const yaInstalada=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); avisoInstalar=e; mostrar($('btnInstalar'),!yaInstalada); });
+addEventListener('appinstalled',()=>{ mostrar($('btnInstalar'),false); mostrar($('ayudaInstalar'),false); });
+$('btnInstalar').onclick=async()=>{
+  if(avisoInstalar){ avisoInstalar.prompt(); await avisoInstalar.userChoice; avisoInstalar=null; mostrar($('btnInstalar'),false); }
+  else{ $('ayudaInstalar').textContent='Abre el menú de Chrome (⋮) y pulsa «Añadir a pantalla de inicio» o «Instalar aplicación».'; mostrar($('ayudaInstalar'),true); }
+};
+// si Chrome no avisa a los pocos segundos, enseñamos el botón igualmente con la ayuda
+setTimeout(()=>{ if(!yaInstalada) mostrar($('btnInstalar'),true); },3000);
+$('btnCompartir').onclick=async()=>{
+  const datos={title:'La nave perdida en tu casa',text:'Ayuda a Lucas a encontrar las piezas de su nave escondidas por tu casa, en realidad aumentada.',url:'https://puntofibra.github.io/lucasar/'};
+  try{
+    if(navigator.share) await navigator.share(datos);
+    else { await navigator.clipboard.writeText(datos.url); $('btnCompartir').textContent='✅ Enlace copiado'; setTimeout(()=>$('btnCompartir').textContent='🔗 Compartir',2000); }
+  }catch(e){}
+};
 
 /* ---------- Empezar / salir ---------- */
 $('btnEmpezar').onclick=async()=>{
