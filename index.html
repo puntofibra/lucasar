@@ -228,8 +228,28 @@ const reticula = new THREE.Group(); reticula.matrixAutoUpdate=false; reticula.vi
 
 // Modelos de las piezas (hechos con código, versión sencilla)
 function mat(color,extra={}){return new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.55,metalness:.6,roughness:.3,...extra})}
-const texPiezas={};
+const texPiezas={}, modelosPiezas={};
+// Modelos 3D de las piezas (TRELLIS). Mientras cargan, o si fallan, se usa la imagen.
+const TAM_PIEZA={motor:.17,antena:.18,ala:.22,cristal:.2,bateria:.15};
+for(const p of PIEZAS){
+  new GLTFLoader().load('models/'+p.id+'.glb',g=>{
+    const m=g.scene;
+    m.traverse(o=>{ if(o.isMesh&&o.material){ o.material.metalness=p.id==='cristal'?.1:.35; o.material.roughness=p.id==='cristal'?.25:.5; } });
+    const caja=new THREE.Box3().setFromObject(m), tam=caja.getSize(new THREE.Vector3()), centro=caja.getCenter(new THREE.Vector3());
+    const esc=TAM_PIEZA[p.id]/Math.max(tam.x,tam.y,tam.z);
+    m.scale.setScalar(esc);m.position.copy(centro).multiplyScalar(-esc);
+    const envoltura=new THREE.Group();envoltura.add(m);
+    modelosPiezas[p.id]=envoltura;
+  },undefined,()=>{});
+}
 function crearPieza(p){
+  if(modelosPiezas[p.id]){
+    const g=new THREE.Group();
+    const h=halo(p.color,.34);h.material.opacity=.45;g.add(h);
+    g.add(modelosPiezas[p.id].clone());
+    g.userData.halo=h;
+    return g;
+  }
   if(!texPiezas[p.id]){ const t=new THREE.TextureLoader().load('img/pieza-'+p.id+'.png'); t.colorSpace=THREE.SRGBColorSpace; texPiezas[p.id]=t; }
   const g=new THREE.Group();
   const h=halo(p.color,.34);h.material.opacity=.5;g.add(h);
