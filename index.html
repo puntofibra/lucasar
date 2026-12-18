@@ -143,7 +143,7 @@
 import * as THREE from 'three';
 
 /* ---------- Conexión con el Sheet (Apps Script) ---------- */
-const API = 'PEGAR_URL_APPS_SCRIPT';
+const API = 'https://script.google.com/macros/s/AKfycbyElWiyVKoTLa435yN4iomEhzZa35XOQFKD7iEr_qVdWS1CO5KQCx8IjWlozraFEdzZ/exec';
 async function llamarApi(params){
   if(!API.startsWith('https'))return null;
   try{ const r=await fetch(API+'?'+new URLSearchParams(params)); return await r.json(); }catch(e){ return null; }
