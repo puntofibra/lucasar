@@ -422,7 +422,7 @@ comprobar();
 cargarRecord();
 
 /* ---------- Instalar como app y compartir ---------- */
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 let avisoInstalar=null;
 const yaInstalada=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); avisoInstalar=e; mostrar($('btnInstalar'),!yaInstalada); });
