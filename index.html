@@ -755,8 +755,15 @@ renderer.setAnimationLoop((t,frame)=>{
       const objetivo=Math.atan2(posCam.x-lucas.position.x,posCam.z-lucas.position.z);
       let dif=objetivo-lucasCuerpo.rotation.y;
       dif=Math.atan2(Math.sin(dif),Math.cos(dif));          // camino más corto
-      const VEL_GIRO=.35;                                    // radianes por segundo (media vuelta en unos 9 s)
-      if(Math.abs(dif)>.05) lucasCuerpo.rotation.y+=Math.sign(dif)*Math.min(Math.abs(dif),VEL_GIRO*dt);
+      // se queda quieto mientras le rodeas; a los 2 segundos se gira suave hacia ti
+      const g=lucasCuerpo.userData;
+      if(g.girando){
+        lucasCuerpo.rotation.y+=Math.sign(dif)*Math.min(Math.abs(dif),1.6*dt);
+        if(Math.abs(dif)<.04){g.girando=false;g.espera=0;}
+      }else if(Math.abs(dif)>.35){
+        g.espera=(g.espera||0)+dt;
+        if(g.espera>2)g.girando=true;
+      }else g.espera=0;
     }
     if(animAterrizaje){
       animAterrizaje.t+=dt/1.1;const k=Math.min(1,animAterrizaje.t);
